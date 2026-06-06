@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity Agent</title>
+    <style>
+        :root {
+            --bg: #f7f8fb;
+            --panel: #ffffff;
+            --panel-soft: #f1f4f9;
+            --border: #d9e0ec;
+            --text: #162033;
+            --muted: #64748b;
+            --brand: #2563eb;
+            --brand-soft: #dbeafe;
+            --ok: #047857;
+            --ok-soft: #d1fae5;
+            --warn: #b45309;
+            --warn-soft: #fef3c7;
+            --bad: #be123c;
+            --bad-soft: #ffe4e6;
+            --code: #0f172a;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            letter-spacing: 0;
+        }
+
+        button, textarea, input, select {
+            font: inherit;
+        }
+
+        .shell {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .topbar {
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .topbar-inner {
+            width: min(1440px, calc(100% - 32px));
+            margin: 0 auto;
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .brand-mark {
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+            background: var(--brand-soft);
+            color: var(--brand);
+            border: 1px solid #bfdbfe;
+            font-weight: 800;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 20px;
+            line-height: 1.2;
+        }
+
+        .subtitle {
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: var(--ok-soft);
+            color: var(--ok);
+            font-size: 14px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: currentColor;
+        }
+
+        main {
+            width: min(1440px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 28px 0 36px;
+            display: grid;
+            grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+            gap: 24px;
+            flex: 1;
+        }
+
+        section {
+            min-width: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        .panel-head {
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .panel-title {
+            margin: 0;
+            font-size: 16px;
+        }
+
+        .panel-body {
+            padding: 20px;
+        }
+
+        .stack {
+            display: grid;
+            gap: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 168px;
+            resize: vertical;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            background: #ffffff;
+            color: var(--text);
+            line-height: 1.5;
+            outline: none;
+        }
+
+        textarea:focus, input:focus, select:focus {
+            border-color: var(--brand);
+            box-shadow: 0 0 0 3px var(--brand-soft);
+        }
+
+        input[type="number"], select {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 11px 12px;
+            background: #ffffff;
+            color: var(--text);
+            outline: none;
+        }
+
+        .segmented {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            padding: 6px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-soft);
+        }
+
+        .segmented button {
+            border: 0;
+            border-radius: 6px;
+            padding: 9px 8px;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            font-weight: 800;
+        }
+
+        .segmented button.active {
+            background: var(--panel);
+            color: var(--brand);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1.25fr;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .primary {
+            border: 0;
+            border-radius: 8px;
+            min-height: 44px;
+            padding: 0 16px;
+            background: var(--brand);
+            color: white;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .primary:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+
+        .secondary {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            min-height: 44px;
+            padding: 0 16px;
+            background: var(--panel);
+            color: var(--brand);
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .secondary:disabled {
+            color: var(--muted);
+            background: var(--panel-soft);
+            cursor: not-allowed;
+        }
+
+        .ghost {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel);
+            color: var(--text);
+            padding: 8px 12px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .summary {
+            display: grid;
+            gap: 12px;
+        }
+
+        .metric {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .metric:last-child {
+            padding-bottom: 0;
+            border-bottom: 0;
+        }
+
+        .metric span:first-child {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .metric strong {
+            text-align: right;
+            font-size: 14px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 13px;
+        }
+
+        .badge.idle {
+            background: var(--panel-soft);
+            color: var(--muted);
+        }
+
+        .badge.ok {
+            background: var(--ok-soft);
+            color: var(--ok);
+        }
+
+        .badge.warn {
+            background: var(--warn-soft);
+            color: var(--warn);
+        }
+
+        .badge.bad {
+            background: var(--bad-soft);
+            color: var(--bad);
+        }
+
+        .pipeline {
+            display: grid;
+            gap: 10px;
+        }
+
+        .log-lines {
+            display: grid;
+            gap: 8px;
+            max-height: 180px;
+            overflow: auto;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .log-line {
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: var(--panel-soft);
+            border: 1px solid var(--border);
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--muted);
+        }
+
+        .step.done {
+            color: var(--ok);
+            border-color: #a7f3d0;
+            background: #f0fdf4;
+        }
+
+        .step.error {
+            color: var(--bad);
+            border-color: #fecdd3;
+            background: #fff1f2;
+        }
+
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 16px 20px 0;
+        }
+
+        .tab {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel);
+            color: var(--muted);
+            padding: 9px 12px;
+            cursor: pointer;
+            font-weight: 800;
+        }
+
+        .tab.active {
+            color: var(--brand);
+            border-color: #bfdbfe;
+            background: var(--brand-soft);
+        }
+
+        .output-wrap {
+            padding: 16px 20px 20px;
+        }
+
+        pre {
+            margin: 0;
+            min-height: 570px;
+            max-height: calc(100vh - 260px);
+            overflow: auto;
+            border-radius: 8px;
+            border: 1px solid #1e293b;
+            background: var(--code);
+            color: #e2e8f0;
+            padding: 18px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: "Cascadia Code", Consolas, "Liberation Mono", monospace;
+            font-size: 14px;
+        }
+
+        .empty {
+            min-height: 570px;
+            display: grid;
+            place-items: center;
+            border: 1px dashed var(--border);
+            border-radius: 8px;
+            background: var(--panel-soft);
+            color: var(--muted);
+            text-align: center;
+            padding: 24px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .hint {
+            margin: 10px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        @media (max-width: 980px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+
+            .row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="brand">
+                    <div class="brand-mark">AG</div>
+                    <div>
+                        <h1>Antigravity Agent</h1>
+                        <div class="subtitle">General assistant plus Python sandbox pipeline</div>
+                    </div>
+                </div>
+                <div class="status-pill"><span class="dot"></span><span id="server-status">Active Server</span></div>
+            </div>
+        </header>
+
+        <main>
+            <section class="stack">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Task</h2>
+                    </div>
+                    <div class="panel-body stack">
+                        <div>
+                            <label for="task-input">What should the agent do?</label>
+                            <textarea id="task-input" placeholder="Examples: explain binary search, draft an email, write a JavaScript function, create a Python function with tests..."></textarea>
+                        </div>
+
+                        <div>
+                            <label>Mode</label>
+                            <div class="segmented" id="mode-control">
+                                <button type="button" class="active" data-mode="auto">Auto</button>
+                                <button type="button" data-mode="general">General</button>
+                                <button type="button" data-mode="python">Python</button>
+                            </div>
+                            <p class="hint">Python mode runs the full Plan, TestWriter, Coder, Reviewer, Docker sandbox loop. General mode answers directly and can handle non-Python work.</p>
+                        </div>
+
+                        <div>
+                            <label for="language-select">Preferred language</label>
+                            <select id="language-select">
+                                <option value="auto">Auto</option>
+                                <option value="python">Python</option>
+                                <option value="javascript">JavaScript</option>
+                                <option value="typescript">TypeScript</option>
+                                <option value="java">Java</option>
+                                <option value="cpp">C++</option>
+                                <option value="sql">SQL</option>
+                                <option value="html-css">HTML/CSS</option>
+                                <option value="plain text">Plain text</option>
+                            </select>
+                        </div>
+
+                        <div class="row">
+                            <div>
+                                <label for="retries-input">Max retry loops</label>
+                                <input id="retries-input" type="number" min="0" max="10" value="3">
+                            </div>
+                            <button class="primary" id="run-button" type="button">Run Agent</button>
+                        </div>
+
+                        <button class="secondary" id="fix-button" type="button" disabled>Fix Previous Run</button>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Execution Summary</h2>
+                    </div>
+                    <div class="panel-body summary">
+                        <div class="metric"><span>Status</span><strong><span id="summary-status" class="badge idle">Idle</span></strong></div>
+                        <div class="metric"><span>Mode used</span><strong id="summary-mode">--</strong></div>
+                        <div class="metric"><span>Retries</span><strong id="summary-retries">--</strong></div>
+                        <div class="metric"><span>Sandbox tests</span><strong id="summary-tests">--</strong></div>
+                        <div class="metric"><span>Elapsed</span><strong id="summary-time">--</strong></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Pipeline</h2>
+                    </div>
+                    <div class="panel-body pipeline">
+                        <div class="step" data-step="planner"><span>Planner</span><strong>Waiting</strong></div>
+                        <div class="step" data-step="testwriter"><span>TestWriter</span><strong>Waiting</strong></div>
+                        <div class="step" data-step="coder"><span>Coder</span><strong>Waiting</strong></div>
+                        <div class="step" data-step="reviewer"><span>Reviewer</span><strong>Waiting</strong></div>
+                        <div class="step" data-step="tester"><span>Sandbox</span><strong>Waiting</strong></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Live Progress</h2>
+                    </div>
+                    <div class="panel-body">
+                        <div class="log-lines" id="progress-log">
+                            <div class="log-line">Waiting for a run.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2 class="panel-title">Output</h2>
+                    <button class="ghost" id="copy-button" type="button">Copy</button>
+                </div>
+                <div class="tabs">
+                    <button class="tab active" data-tab="answer">Answer</button>
+                    <button class="tab" data-tab="solution">Solution</button>
+                    <button class="tab" data-tab="tests">Tests</button>
+                    <button class="tab" data-tab="plan">Plan</button>
+                    <button class="tab" data-tab="console">Console</button>
+                </div>
+                <div class="output-wrap">
+                    <div class="empty" id="empty-state">
+                        <div>
+                            <strong>Ready.</strong>
+                            <p class="hint">Choose a mode, enter a task, and run the agent.</p>
+                        </div>
+                    </div>
+                    <pre id="output" class="hidden"></pre>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const state = {
+            mode: "auto",
+            tab: "answer",
+            lastRun: null,
+            answer: "",
+            solution: "",
+            tests: "",
+            plan: "",
+            console: "",
+        };
+
+        const modeButtons = document.querySelectorAll("[data-mode]");
+        const tabButtons = document.querySelectorAll("[data-tab]");
+        const runButton = document.getElementById("run-button");
+        const fixButton = document.getElementById("fix-button");
+        const languageSelect = document.getElementById("language-select");
+        const progressLog = document.getElementById("progress-log");
+        const output = document.getElementById("output");
+        const empty = document.getElementById("empty-state");
+        let progressTimers = [];
+
+        modeButtons.forEach((button) => {
+            button.addEventListener("click", () => {
+                state.mode = button.dataset.mode;
+                modeButtons.forEach((b) => b.classList.toggle("active", b === button));
+            });
+        });
+
+        tabButtons.forEach((button) => {
+            button.addEventListener("click", () => {
+                state.tab = button.dataset.tab;
+                tabButtons.forEach((b) => b.classList.toggle("active", b === button));
+                renderOutput();
+            });
+        });
+
+        document.getElementById("copy-button").addEventListener("click", async () => {
+            const text = output.innerText.trim();
+            if (text) await navigator.clipboard.writeText(text);
+        });
+
+        runButton.addEventListener("click", runAgent);
+        fixButton.addEventListener("click", fixPreviousRun);
+
+        function clearProgressTimers() {
+            progressTimers.forEach((timer) => window.clearTimeout(timer));
+            progressTimers = [];
+        }
+
+        function addProgress(message) {
+            if (progressLog.children.length === 1 && progressLog.innerText.includes("Waiting for a run")) {
+                progressLog.innerHTML = "";
+            }
+            const line = document.createElement("div");
+            line.className = "log-line";
+            const time = new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+            line.innerText = `${time}  ${message}`;
+            progressLog.appendChild(line);
+            progressLog.scrollTop = progressLog.scrollHeight;
+        }
+
+        function startProgress(mode, language) {
+            clearProgressTimers();
+            progressLog.innerHTML = "";
+            addProgress(`Run queued in ${mode} mode with ${language} preference.`);
+            const messages = mode === "general"
+                ? ["Sending task to the general assistant.", "Waiting for model response.", "Formatting final answer."]
+                : ["Planning requirements.", "Writing independent tests.", "Generating solution.", "Running static review.", "Starting sandbox verification."];
+            messages.forEach((message, index) => {
+                progressTimers.push(window.setTimeout(() => addProgress(message), 900 + index * 1300));
+            });
+        }
+
+        function resetPipeline() {
+            document.querySelectorAll("[data-step]").forEach((step) => {
+                step.className = "step";
+                step.querySelector("strong").innerText = "Waiting";
+            });
+        }
+
+        function setPipeline(mode, success, testResult) {
+            resetPipeline();
+            const steps = ["planner", "testwriter", "coder", "reviewer", "tester"];
+            if (mode === "general") {
+                document.querySelector("[data-step='planner']").classList.add("done");
+                document.querySelector("[data-step='planner'] strong").innerText = "Direct";
+                steps.slice(1).forEach((name) => {
+                    const step = document.querySelector(`[data-step='${name}']`);
+                    step.querySelector("strong").innerText = "Skipped";
+                });
+                return;
+            }
+
+            steps.forEach((name) => {
+                const step = document.querySelector(`[data-step='${name}']`);
+                step.classList.add(success ? "done" : "error");
+                step.querySelector("strong").innerText = success ? "Done" : "Check";
+            });
+
+            if (testResult && testResult.total === 0) {
+                const tester = document.querySelector("[data-step='tester']");
+                tester.className = "step error";
+                tester.querySelector("strong").innerText = "Not run";
+            }
+        }
+
+        function setStatus(kind, text) {
+            const badge = document.getElementById("summary-status");
+            badge.className = `badge ${kind}`;
+            badge.innerText = text;
+        }
+
+        function renderOutput() {
+            const content = state[state.tab] || "";
+            if (!content) {
+                output.classList.add("hidden");
+                empty.classList.remove("hidden");
+                return;
+            }
+            empty.classList.add("hidden");
+            output.classList.remove("hidden");
+            output.innerText = content;
+        }
+
+        async function runAgent() {
+            await submitRun(false);
+        }
+
+        async function fixPreviousRun() {
+            if (!state.lastRun) return;
+            const previous = state.lastRun;
+            const fixTask = [
+                "Fix the previous run. Use the original task and previous failure details.",
+                "",
+                "Original task:",
+                previous.task,
+                "",
+                "Previous mode:",
+                previous.mode,
+                "",
+                "Previous language:",
+                previous.language,
+                "",
+                "Previous output:",
+                previous.solution || previous.answer || "(none)",
+                "",
+                "Previous tests:",
+                previous.tests || "(none)",
+                "",
+                "Previous error or console:",
+                previous.error || previous.console || "(none)",
+            ].join("\n");
+
+            document.getElementById("task-input").value = fixTask;
+            state.mode = previous.mode === "python" ? "python" : "general";
+            modeButtons.forEach((button) => button.classList.toggle("active", button.dataset.mode === state.mode));
+            languageSelect.value = previous.language || "auto";
+            await submitRun(true);
+        }
+
+        async function submitRun(isFixRun) {
+            const task = document.getElementById("task-input").value.trim();
+            const retries = Number.parseInt(document.getElementById("retries-input").value, 10) || 0;
+            const language = languageSelect.value;
+            if (task.length < 3) {
+                alert("Enter a task first.");
+                return;
+            }
+
+            runButton.disabled = true;
+            fixButton.disabled = true;
+            runButton.innerText = "Running...";
+            resetPipeline();
+            startProgress(state.mode, language);
+            setStatus("warn", "Running");
+            document.getElementById("summary-mode").innerText = state.mode;
+            document.getElementById("summary-retries").innerText = "--";
+            document.getElementById("summary-tests").innerText = "--";
+            document.getElementById("summary-time").innerText = "--";
+
+            try {
+                const response = await fetch("/run", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({task, max_retries: retries, mode: state.mode, language}),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const result = await response.json();
+                const modeUsed = result.mode || state.mode;
+                const languageUsed = result.language || language;
+                const testResult = result.test_result;
+                const errors = testResult && testResult.errors ? testResult.errors.join("\n\n") : "";
+
+                state.answer = result.answer || result.final_code || result.error_message || "No output returned.";
+                state.solution = result.final_code || (modeUsed === "general" ? result.answer : "");
+                state.tests = result.test_code || "";
+                state.plan = result.plan || "";
+                state.console = [
+                    isFixRun ? "Fix Previous Run: yes" : "Fix Previous Run: no",
+                    `Mode: ${modeUsed}`,
+                    `Language: ${languageUsed}`,
+                    `Success: ${result.success}`,
+                    `Elapsed: ${result.elapsed_seconds}s`,
+                    `Retries: ${result.retry_count} / ${retries}`,
+                    testResult ? `Tests: ${testResult.total - testResult.failed} / ${testResult.total} passed` : "Tests: not used",
+                    result.error_message ? `\nError:\n${result.error_message}` : "",
+                    errors ? `\nDetails:\n${errors}` : "",
+                    testResult && testResult.total === 0 ? "\nMost likely cause: Docker Desktop is not running, so sandbox tests could not start." : "",
+                ].filter(Boolean).join("\n");
+
+                document.getElementById("summary-mode").innerText = modeUsed;
+                document.getElementById("summary-retries").innerText = `${result.retry_count} / ${retries}`;
+                document.getElementById("summary-time").innerText = `${result.elapsed_seconds}s`;
+                document.getElementById("summary-tests").innerText = testResult ? `${testResult.total - testResult.failed} / ${testResult.total} passed` : "Not used";
+
+                if (result.success) {
+                    setStatus("ok", modeUsed === "general" ? "Answered" : "Verified");
+                    addProgress("Run completed successfully.");
+                } else if (testResult && testResult.total === 0 && result.final_code) {
+                    setStatus("warn", "Generated, not verified");
+                    addProgress("Code was generated, but sandbox verification did not run.");
+                } else {
+                    setStatus("bad", "Needs attention");
+                    addProgress("Run finished with issues. Fix Previous Run is available.");
+                }
+
+                setPipeline(modeUsed, result.success, testResult);
+                state.lastRun = {
+                    task,
+                    mode: modeUsed,
+                    language: languageUsed,
+                    success: result.success,
+                    answer: state.answer,
+                    solution: state.solution,
+                    tests: state.tests,
+                    console: state.console,
+                    error: result.error_message || errors,
+                };
+                fixButton.disabled = result.success;
+                state.tab = modeUsed === "general" ? "answer" : "solution";
+                tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+                renderOutput();
+            } catch (error) {
+                state.console = `Request failed:\n${error.message}`;
+                state.tab = "console";
+                tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === "console"));
+                setStatus("bad", "Request failed");
+                addProgress(`Request failed: ${error.message}`);
+                renderOutput();
+            } finally {
+                clearProgressTimers();
+                runButton.disabled = false;
+                runButton.innerText = "Run Agent";
+                fixButton.disabled = !state.lastRun || state.lastRun.success;
+            }
+        }
+    </script>
+</body>
+</html>
