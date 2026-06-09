@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Antigravity Agent</title>
+    <title>AgentForge Studio</title>
     <style>
         :root {
             --bg: #f7f8fb;
@@ -80,6 +80,14 @@
             font-weight: 800;
         }
 
+        .top-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
         h1 {
             margin: 0;
             font-size: 20px;
@@ -105,6 +113,11 @@
             white-space: nowrap;
         }
 
+        .status-pill.offline {
+            background: var(--bad-soft);
+            color: var(--bad);
+        }
+
         .dot {
             width: 8px;
             height: 8px;
@@ -124,6 +137,34 @@
 
         section {
             min-width: 0;
+        }
+
+        .overview {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .capability {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            min-height: 106px;
+        }
+
+        .capability strong {
+            display: block;
+            font-size: 15px;
+            margin-bottom: 6px;
+        }
+
+        .capability p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.45;
         }
 
         .panel {
@@ -194,7 +235,7 @@
 
         .segmented {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
             gap: 6px;
             padding: 6px;
             border: 1px solid var(--border);
@@ -268,9 +309,44 @@
             font-weight: 700;
         }
 
+        .output-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
         .summary {
             display: grid;
             gap: 12px;
+        }
+
+        .checklist {
+            display: grid;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        .check-item {
+            display: grid;
+            grid-template-columns: 24px 1fr;
+            gap: 8px;
+            align-items: start;
+        }
+
+        .check-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 999px;
+            display: grid;
+            place-items: center;
+            background: var(--brand-soft);
+            color: var(--brand);
+            font-size: 12px;
+            font-weight: 900;
         }
 
         .metric {
@@ -443,6 +519,10 @@
                 grid-template-columns: 1fr;
             }
 
+            .overview {
+                grid-template-columns: 1fr;
+            }
+
             .row {
                 grid-template-columns: 1fr;
             }
@@ -454,36 +534,57 @@
         <header class="topbar">
             <div class="topbar-inner">
                 <div class="brand">
-                    <div class="brand-mark">AG</div>
+                    <div class="brand-mark">AF</div>
                     <div>
-                        <h1>Antigravity Agent</h1>
-                        <div class="subtitle">General assistant plus Python sandbox pipeline</div>
+                        <h1>AgentForge Studio</h1>
+                        <div class="subtitle">Create complete AI agent blueprints, workflows, prompt packs, and starter code</div>
                     </div>
                 </div>
-                <div class="status-pill"><span class="dot"></span><span id="server-status">Active Server</span></div>
+                <div class="top-actions">
+                    <div class="status-pill"><span class="dot"></span><span id="server-status">Active Server</span></div>
+                </div>
             </div>
         </header>
 
         <main>
+            <div class="overview">
+                <div class="capability">
+                    <strong>Agent Blueprints</strong>
+                    <p>Turns problem statements into complete agent scopes, modules, tools, schemas, APIs, and roadmaps.</p>
+                </div>
+                <div class="capability">
+                    <strong>Workflow + Prompts</strong>
+                    <p>Generates LangGraph node flows, routing rules, prompt packs, evaluators, and recovery prompts.</p>
+                </div>
+                <div class="capability">
+                    <strong>Starter Builds</strong>
+                    <p>Creates implementation skeletons and keeps Python verification available through the Docker sandbox.</p>
+                </div>
+            </div>
+
             <section class="stack">
                 <div class="panel">
                     <div class="panel-head">
-                        <h2 class="panel-title">Task</h2>
+                        <h2 class="panel-title">Request Builder</h2>
                     </div>
                     <div class="panel-body stack">
                         <div>
                             <label for="task-input">What should the agent do?</label>
-                            <textarea id="task-input" placeholder="Examples: explain binary search, draft an email, write a JavaScript function, create a Python function with tests..."></textarea>
+                            <textarea id="task-input" placeholder="Describe the AI agent you want to create. Example: create a placement-prep agent that analyzes resumes, recommends DSA topics, generates mock interviews, and tracks progress."></textarea>
                         </div>
 
                         <div>
                             <label>Mode</label>
                             <div class="segmented" id="mode-control">
                                 <button type="button" class="active" data-mode="auto">Auto</button>
-                                <button type="button" data-mode="general">General</button>
+                                <button type="button" data-mode="blueprint">Blueprint</button>
+                                <button type="button" data-mode="workflow">Workflow</button>
+                                <button type="button" data-mode="prompts">Prompts</button>
+                                <button type="button" data-mode="code">Code</button>
+                                <button type="button" data-mode="review">Review</button>
                                 <button type="button" data-mode="python">Python</button>
                             </div>
-                            <p class="hint">Python mode runs the full Plan, TestWriter, Coder, Reviewer, Docker sandbox loop. General mode answers directly and can handle non-Python work.</p>
+                            <p class="hint">Blueprint creates the full agent design. Workflow creates LangGraph nodes and routing. Prompts creates prompt packs. Code creates a starter implementation. Review critiques and improves a design. Python verifies Python code with tests.</p>
                         </div>
 
                         <div>
@@ -528,6 +629,17 @@
 
                 <div class="panel">
                     <div class="panel-head">
+                        <h2 class="panel-title">Reliability Checklist</h2>
+                    </div>
+                    <div class="panel-body checklist">
+                        <div class="check-item"><span class="check-icon">1</span><span>Start with Blueprint for any new AI agent idea.</span></div>
+                        <div class="check-item"><span class="check-icon">2</span><span>Use Workflow, Prompts, Code, and Review to refine the generated agent.</span></div>
+                        <div class="check-item"><span class="check-icon">3</span><span>Start Docker Desktop before Python verification runs.</span></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
                         <h2 class="panel-title">Pipeline</h2>
                     </div>
                     <div class="panel-body pipeline">
@@ -554,10 +666,14 @@
             <section class="panel">
                 <div class="panel-head">
                     <h2 class="panel-title">Output</h2>
-                    <button class="ghost" id="copy-button" type="button">Copy</button>
+                    <div class="output-actions">
+                        <button class="ghost" id="copy-button" type="button">Copy</button>
+                        <button class="ghost" id="markdown-button" type="button">Markdown</button>
+                        <button class="ghost" id="pdf-button" type="button">PDF</button>
+                    </div>
                 </div>
                 <div class="tabs">
-                    <button class="tab active" data-tab="answer">Answer</button>
+                    <button class="tab active" data-tab="answer">Artifact</button>
                     <button class="tab" data-tab="solution">Solution</button>
                     <button class="tab" data-tab="tests">Tests</button>
                     <button class="tab" data-tab="plan">Plan</button>
@@ -597,6 +713,7 @@
         const output = document.getElementById("output");
         const empty = document.getElementById("empty-state");
         let progressTimers = [];
+        const creatorModes = new Set(["blueprint", "workflow", "prompts", "code", "review"]);
 
         modeButtons.forEach((button) => {
             button.addEventListener("click", () => {
@@ -617,9 +734,26 @@
             const text = output.innerText.trim();
             if (text) await navigator.clipboard.writeText(text);
         });
+        document.getElementById("markdown-button").addEventListener("click", downloadMarkdown);
+        document.getElementById("pdf-button").addEventListener("click", downloadPdf);
 
         runButton.addEventListener("click", runAgent);
         fixButton.addEventListener("click", fixPreviousRun);
+        checkServerHealth();
+
+        async function checkServerHealth() {
+            const pill = document.querySelector(".status-pill");
+            const label = document.getElementById("server-status");
+            try {
+                const response = await fetch("/health", {cache: "no-store"});
+                if (!response.ok) throw new Error("health check failed");
+                pill.classList.remove("offline");
+                label.innerText = "Active Server";
+            } catch {
+                pill.classList.add("offline");
+                label.innerText = "Server Offline";
+            }
+        }
 
         function clearProgressTimers() {
             progressTimers.forEach((timer) => window.clearTimeout(timer));
@@ -642,12 +776,6 @@
             clearProgressTimers();
             progressLog.innerHTML = "";
             addProgress(`Run queued in ${mode} mode with ${language} preference.`);
-            const messages = mode === "general"
-                ? ["Sending task to the general assistant.", "Waiting for model response.", "Formatting final answer."]
-                : ["Planning requirements.", "Writing independent tests.", "Generating solution.", "Running static review.", "Starting sandbox verification."];
-            messages.forEach((message, index) => {
-                progressTimers.push(window.setTimeout(() => addProgress(message), 900 + index * 1300));
-            });
         }
 
         function resetPipeline() {
@@ -660,9 +788,9 @@
         function setPipeline(mode, success, testResult) {
             resetPipeline();
             const steps = ["planner", "testwriter", "coder", "reviewer", "tester"];
-            if (mode === "general") {
+            if (creatorModes.has(mode)) {
                 document.querySelector("[data-step='planner']").classList.add("done");
-                document.querySelector("[data-step='planner'] strong").innerText = "Direct";
+                document.querySelector("[data-step='planner'] strong").innerText = "Created";
                 steps.slice(1).forEach((name) => {
                     const step = document.querySelector(`[data-step='${name}']`);
                     step.querySelector("strong").innerText = "Skipped";
@@ -731,7 +859,7 @@
             ].join("\n");
 
             document.getElementById("task-input").value = fixTask;
-            state.mode = previous.mode === "python" ? "python" : "general";
+            state.mode = previous.mode === "python" ? "python" : (creatorModes.has(previous.mode) ? previous.mode : "blueprint");
             modeButtons.forEach((button) => button.classList.toggle("active", button.dataset.mode === state.mode));
             languageSelect.value = previous.language || "auto";
             await submitRun(true);
@@ -758,71 +886,8 @@
             document.getElementById("summary-time").innerText = "--";
 
             try {
-                const response = await fetch("/run", {
-                    method: "POST",
-                    headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({task, max_retries: retries, mode: state.mode, language}),
-                });
-
-                if (!response.ok) {
-                    throw new Error(`Server returned ${response.status}`);
-                }
-
-                const result = await response.json();
-                const modeUsed = result.mode || state.mode;
-                const languageUsed = result.language || language;
-                const testResult = result.test_result;
-                const errors = testResult && testResult.errors ? testResult.errors.join("\n\n") : "";
-
-                state.answer = result.answer || result.final_code || result.error_message || "No output returned.";
-                state.solution = result.final_code || (modeUsed === "general" ? result.answer : "");
-                state.tests = result.test_code || "";
-                state.plan = result.plan || "";
-                state.console = [
-                    isFixRun ? "Fix Previous Run: yes" : "Fix Previous Run: no",
-                    `Mode: ${modeUsed}`,
-                    `Language: ${languageUsed}`,
-                    `Success: ${result.success}`,
-                    `Elapsed: ${result.elapsed_seconds}s`,
-                    `Retries: ${result.retry_count} / ${retries}`,
-                    testResult ? `Tests: ${testResult.total - testResult.failed} / ${testResult.total} passed` : "Tests: not used",
-                    result.error_message ? `\nError:\n${result.error_message}` : "",
-                    errors ? `\nDetails:\n${errors}` : "",
-                    testResult && testResult.total === 0 ? "\nMost likely cause: Docker Desktop is not running, so sandbox tests could not start." : "",
-                ].filter(Boolean).join("\n");
-
-                document.getElementById("summary-mode").innerText = modeUsed;
-                document.getElementById("summary-retries").innerText = `${result.retry_count} / ${retries}`;
-                document.getElementById("summary-time").innerText = `${result.elapsed_seconds}s`;
-                document.getElementById("summary-tests").innerText = testResult ? `${testResult.total - testResult.failed} / ${testResult.total} passed` : "Not used";
-
-                if (result.success) {
-                    setStatus("ok", modeUsed === "general" ? "Answered" : "Verified");
-                    addProgress("Run completed successfully.");
-                } else if (testResult && testResult.total === 0 && result.final_code) {
-                    setStatus("warn", "Generated, not verified");
-                    addProgress("Code was generated, but sandbox verification did not run.");
-                } else {
-                    setStatus("bad", "Needs attention");
-                    addProgress("Run finished with issues. Fix Previous Run is available.");
-                }
-
-                setPipeline(modeUsed, result.success, testResult);
-                state.lastRun = {
-                    task,
-                    mode: modeUsed,
-                    language: languageUsed,
-                    success: result.success,
-                    answer: state.answer,
-                    solution: state.solution,
-                    tests: state.tests,
-                    console: state.console,
-                    error: result.error_message || errors,
-                };
-                fixButton.disabled = result.success;
-                state.tab = modeUsed === "general" ? "answer" : "solution";
-                tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
-                renderOutput();
+                const result = await runWithStreaming({task, max_retries: retries, mode: state.mode, language});
+                applyResult(result, task, retries, language, isFixRun);
             } catch (error) {
                 state.console = `Request failed:\n${error.message}`;
                 state.tab = "console";
@@ -836,6 +901,229 @@
                 runButton.innerText = "Run Agent";
                 fixButton.disabled = !state.lastRun || state.lastRun.success;
             }
+        }
+
+        async function runWithStreaming(payload) {
+            const response = await fetch("/run-stream", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok || !response.body) {
+                return runWithoutStreaming(payload);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let finalResult = null;
+
+            while (true) {
+                const {value, done} = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, {stream: true});
+                const parts = buffer.split("\n\n");
+                buffer = parts.pop() || "";
+
+                for (const part of parts) {
+                    const parsed = parseSse(part);
+                    if (!parsed) continue;
+                    if (parsed.event === "progress") {
+                        addProgress(`${parsed.data.stage}: ${parsed.data.message}`);
+                    }
+                    if (parsed.event === "result") {
+                        finalResult = parsed.data;
+                    }
+                }
+            }
+
+            if (!finalResult) {
+                throw new Error("Streaming completed without a final result.");
+            }
+            return finalResult;
+        }
+
+        async function runWithoutStreaming(payload) {
+            const response = await fetch("/run", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                throw new Error(`Server returned ${response.status}`);
+            }
+
+            return response.json();
+        }
+
+        function parseSse(raw) {
+            const eventLine = raw.split("\n").find((line) => line.startsWith("event:"));
+            const dataLine = raw.split("\n").find((line) => line.startsWith("data:"));
+            if (!eventLine || !dataLine) return null;
+            return {
+                event: eventLine.replace("event:", "").trim(),
+                data: JSON.parse(dataLine.replace("data:", "").trim()),
+            };
+        }
+
+        function applyResult(result, task, retries, language, isFixRun) {
+            const modeUsed = result.mode || state.mode;
+            const languageUsed = result.language || language;
+            const testResult = result.test_result;
+            const errors = testResult && testResult.errors ? testResult.errors.join("\n\n") : "";
+
+            state.answer = result.answer || result.final_code || result.error_message || "No output returned.";
+            state.solution = result.final_code || (creatorModes.has(modeUsed) ? result.answer : "");
+            state.tests = result.test_code || "";
+            state.plan = result.plan || "";
+            state.console = [
+                    isFixRun ? "Fix Previous Run: yes" : "Fix Previous Run: no",
+                    `Mode: ${modeUsed}`,
+                    `Language: ${languageUsed}`,
+                    `Task type: ${result.task_type || "unknown"}`,
+                    `Quality review: ${result.quality_review || "not used"}`,
+                    `Success: ${result.success}`,
+                    `Elapsed: ${result.elapsed_seconds}s`,
+                    `Retries: ${result.retry_count} / ${retries}`,
+                    testResult ? `Tests: ${testResult.total - testResult.failed} / ${testResult.total} passed` : "Tests: not used",
+                    result.error_message ? `\nError:\n${result.error_message}` : "",
+                    errors ? `\nDetails:\n${errors}` : "",
+                    testResult && testResult.total === 0 ? "\nMost likely cause: Docker Desktop is not running, so sandbox tests could not start." : "",
+            ].filter(Boolean).join("\n");
+
+            document.getElementById("summary-mode").innerText = modeUsed;
+            document.getElementById("summary-retries").innerText = `${result.retry_count} / ${retries}`;
+            document.getElementById("summary-time").innerText = `${result.elapsed_seconds}s`;
+            document.getElementById("summary-tests").innerText = testResult ? `${testResult.total - testResult.failed} / ${testResult.total} passed` : "Not used";
+
+            if (result.success) {
+                setStatus("ok", creatorModes.has(modeUsed) ? "Created" : "Verified");
+                addProgress("Run completed successfully.");
+            } else if (testResult && testResult.total === 0 && result.final_code) {
+                setStatus("warn", "Generated, not verified");
+                addProgress("Code was generated, but sandbox verification did not run.");
+            } else {
+                setStatus("bad", "Needs attention");
+                addProgress("Run finished with issues. Fix Previous Run is available.");
+            }
+
+            setPipeline(modeUsed, result.success, testResult);
+            state.lastRun = {
+                    task,
+                    mode: modeUsed,
+                    language: languageUsed,
+                    success: result.success,
+                    answer: state.answer,
+                    solution: state.solution,
+                    tests: state.tests,
+                    console: state.console,
+                    error: result.error_message || errors,
+            };
+            fixButton.disabled = result.success;
+            state.tab = creatorModes.has(modeUsed) ? "answer" : "solution";
+            tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+            renderOutput();
+        }
+
+        function currentExportText() {
+            const title = "AgentForge Agent Creator Output";
+            return [
+                `# ${title}`,
+                "",
+                `## Answer`,
+                state.answer || "(none)",
+                "",
+                `## Solution`,
+                state.solution || "(none)",
+                "",
+                `## Tests`,
+                state.tests || "(none)",
+                "",
+                `## Plan`,
+                state.plan || "(none)",
+                "",
+                `## Console`,
+                state.console || "(none)",
+            ].join("\n");
+        }
+
+        function downloadMarkdown() {
+            const blob = new Blob([currentExportText()], {type: "text/markdown"});
+            downloadBlob(blob, "agentforge-output.md");
+        }
+
+        function downloadPdf() {
+            const text = currentExportText();
+            const pdf = buildSimplePdf(text);
+            downloadBlob(new Blob([pdf], {type: "application/pdf"}), "agentforge-output.pdf");
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function buildSimplePdf(text) {
+            const pageWidth = 612;
+            const pageHeight = 792;
+            const margin = 54;
+            const lineHeight = 14;
+            const maxChars = 88;
+            const lines = text.split("\n").flatMap((line) => {
+                if (!line) return [""];
+                const wrapped = [];
+                for (let i = 0; i < line.length; i += maxChars) wrapped.push(line.slice(i, i + maxChars));
+                return wrapped;
+            });
+            const pages = [];
+            for (let i = 0; i < lines.length; i += 48) pages.push(lines.slice(i, i + 48));
+            const objects = [];
+            const addObject = (body) => {
+                objects.push(body);
+                return objects.length;
+            };
+            const catalogId = addObject("<< /Type /Catalog /Pages 2 0 R >>");
+            const pagesId = 2;
+            objects.push(null);
+            const fontId = addObject("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+            const pageIds = [];
+            pages.forEach((pageLines) => {
+                let y = pageHeight - margin;
+                const content = ["BT", `/F1 10 Tf`, `${margin} ${y} Td`];
+                pageLines.forEach((line, index) => {
+                    const safe = line.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+                    if (index > 0) content.push(`0 -${lineHeight} Td`);
+                    content.push(`(${safe}) Tj`);
+                    y -= lineHeight;
+                });
+                content.push("ET");
+                const stream = content.join("\n");
+                const contentId = addObject(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+                const pageId = addObject(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+                pageIds.push(pageId);
+            });
+            objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
+            let pdf = "%PDF-1.4\n";
+            const offsets = [0];
+            objects.forEach((body, index) => {
+                offsets.push(pdf.length);
+                pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+            });
+            const xrefOffset = pdf.length;
+            pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+            offsets.slice(1).forEach((offset) => {
+                pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+            });
+            pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+            return pdf;
         }
     </script>
 </body>
