@@ -12,11 +12,14 @@ Endpoints:
 
 import os
 import json
+import re
+import sqlite3
 import time
+import uuid
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -38,6 +41,10 @@ app = FastAPI(
 
 
 # ── Request / Response schemas ────────────────────────────────────────────────
+
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+DB_PATH = DATA_DIR / "agentforge.db"
+
 
 class RunRequest(BaseModel):
     task: str = Field(..., min_length=3, description="Natural-language task")
@@ -77,6 +84,43 @@ class RunResponse(BaseModel):
     language: str
     task_type: str = "general"
     quality_review: Optional[str] = None
+
+
+class AgentCreateRequest(BaseModel):
+    task: str = Field(..., min_length=3, description="Natural-language agent requirement")
+    name: Optional[str] = Field(default=None, description="Optional display name")
+    language: str = Field(default="auto", description="Preferred implementation/output language")
+
+
+class AgentRunRequest(BaseModel):
+    input: str = Field(..., min_length=1, description="User message/input for the saved agent")
+
+
+class AgentSummary(BaseModel):
+    id: str
+    name: str
+    description: str
+    task_type: str
+    created_at: str
+    updated_at: str
+
+
+class AgentDetail(AgentSummary):
+    spec: dict[str, Any]
+    memory: dict[str, Any] = {}
+    recent_runs: list[dict[str, Any]] = []
+
+
+class AgentCreateResponse(BaseModel):
+    agent: AgentDetail
+    artifact: str
+
+
+class AgentRunResponse(BaseModel):
+    agent_id: str
+    output: str
+    memory: dict[str, Any]
+    run_id: str
 
 
 GENERAL_SYSTEM_PROMPT = """You are AgentForge Studio, an implementation-focused AI agent creator.
@@ -256,6 +300,19 @@ Hard requirements:
 8. Implementation Plan
 9. Risks and Limitations
 10. Future Upgrades""",
+    "financial-advisor": """Use this financial-advisor agent response template:
+1. Problem Understanding and Advice Boundary
+2. User Inputs and Generated Outputs
+3. Spending Analysis Workflow
+4. Budget Recommendation Logic
+5. Savings Strategy Logic
+6. Investment Suitability and Risk Profiling
+7. Agent Modules / LangGraph Nodes
+8. Data Models and API Endpoints
+9. Compliance, Privacy, and Safety Guardrails
+10. Evaluation Metrics
+11. Implementation Plan
+12. Future Upgrades""",
     "placement-prep": """Use this placement-prep agent response template:
 1. Problem Understanding
 2. Student Inputs and Platform Outputs
@@ -302,6 +359,13 @@ DOMAIN_SPECIFICITY_GUIDES = {
 - Include data ingestion, validation, preprocessing, feature engineering, training, evaluation, deployment, monitoring, and drift detection.
 - Define dataset schema, labels, metrics, baselines, train/validation split strategy, and failure modes.
 - Include model-card fields and monitoring alerts.""",
+    "financial-advisor": """Domain-specific requirements for a personal-finance advisor agent:
+- Include transaction_ingestor, merchant_categorizer, cashflow_analyzer, budget_gap_detector, savings_goal_planner, risk_profile_assessor, investment_allocator, advice_safety_reviewer, and financial_plan_presenter nodes.
+- Define schemas for user_profile, transaction, category_summary, budget_rule, savings_goal, risk_profile, investment_recommendation, disclosure, and action_plan.
+- Include budget logic for needs/wants/savings ratios, recurring bills, subscription detection, emergency-fund target, debt prioritization, and monthly surplus/deficit.
+- Include investment logic for horizon, liquidity need, risk tolerance, diversification, asset allocation bands, and prohibited personalized claims such as guaranteed returns.
+- Include API endpoints for transaction upload, category review, budget plan, risk questionnaire, investment strategy, and plan export.
+- Include compliance guardrails: educational output, no guarantee language, high-risk warning, human-advisor escalation, consent for financial data, and data encryption.""",
     "coding-question": """Domain-specific requirements for coding answers:
 - Use the requested language.
 - Include complete runnable code, edge cases, complexity, and focused tests.
@@ -310,6 +374,51 @@ DOMAIN_SPECIFICITY_GUIDES = {
 - Convert vague statements into concrete steps, named components, expected inputs/outputs, and validation checks.
 - If an agent or app can be inferred, provide a build-ready structure rather than a brainstorm.""",
 }
+
+DOMAIN_ADAPTATION_PROTOCOL = """Universal Domain Adaptation Protocol:
+Before producing the final artifact, infer domain details from the user's problem statement instead of relying on a hardcoded template.
+1. Extract domain objects: the real entities, documents, users, records, events, and outputs mentioned or implied by the prompt.
+2. Extract domain actions: the lifecycle verbs the system must perform, such as ingest, parse, validate, score, rank, recommend, compare, monitor, notify, or export.
+3. Convert those actions into node names using domain language, for example {artifact}_ingestor, {entity}_validator, {goal}_planner, {risk}_reviewer, and {output}_presenter.
+4. Build schemas from the extracted objects, with concrete field names, validation rules, and examples.
+5. Define tools from the required evidence sources, APIs, files, databases, models, calculators, or user inputs.
+6. Add domain safety controls based on risk level: privacy, consent, compliance, confidence thresholds, harmful-output checks, and human escalation.
+7. Add evaluation metrics that match the domain outcome, not generic model quality only.
+8. Include one sample run using the user's exact scenario.
+
+Do not say a domain needs a custom template. Generate a specific workflow by applying this protocol."""
+
+AGENT_SPEC_SYSTEM_PROMPT = """You create safe executable AI agent specifications for AgentForge Studio.
+Return only valid JSON. Do not wrap the JSON in Markdown.
+
+The JSON must match this shape:
+{
+  "name": "short agent name",
+  "description": "one sentence",
+  "task_type": "domain or category",
+  "input_schema": {"field_name": {"type": "string", "description": "why it is needed", "required": true}},
+  "output_schema": {"field_name": {"type": "string", "description": "what it returns"}},
+  "nodes": [
+    {
+      "name": "domain_specific_node_name",
+      "purpose": "what this node does",
+      "reads": ["state_key"],
+      "writes": ["state_key"],
+      "prompt": "node-specific instruction"
+    }
+  ],
+  "memory_keys": ["important_state_to_remember"],
+  "safety_rules": ["privacy, compliance, confidence, or escalation rule"],
+  "evaluation_metrics": ["domain-specific metric"],
+  "run_instructions": "how the runtime should use this agent"
+}
+
+Rules:
+- Use the Universal Domain Adaptation Protocol.
+- Create 4 to 8 domain-specific nodes.
+- Use concrete field names, not placeholders.
+- The spec must be executable by a generic runtime using LLM prompts and stored memory.
+- Do not include Python code."""
 
 AGENT_CREATOR_MODES = {"blueprint", "workflow", "prompts", "code", "review"}
 
@@ -399,6 +508,8 @@ def _classify_task_type(task: str, language: str = "auto") -> str:
             return "placement-prep"
     if "research paper" in text or ("paper" in text and any(term in text for term in ("summary", "methodology", "comparison"))):
         return "research-analysis"
+    if any(term in text for term in ("financial advisor", "finance", "budget", "budgeting", "investment", "spending pattern", "saving strategy", "savings strategy")):
+        return "financial-advisor"
     if "ai agent" in text or "agent" in text:
         return "ai-agent"
     if any(term in text for term in ("web app", "website", "dashboard", "frontend", "backend", "api")):
@@ -441,16 +552,338 @@ def _looks_like_python_coding_task(task: str, language: str = "auto") -> bool:
     return any(term in text for term in coding_terms)
 
 
+def _domain_context(task_type: str) -> str:
+    specific_guide = DOMAIN_SPECIFICITY_GUIDES.get(task_type, DOMAIN_SPECIFICITY_GUIDES["general"])
+    return f"{DOMAIN_ADAPTATION_PROTOCOL}\n\nOptional task-type booster:\n{specific_guide}"
+
+
+def _build_agent_prompt_context(
+    task: str,
+    task_type: str,
+    artifact_mode: str,
+    is_architecture: bool,
+    template: str,
+    language_instruction: str,
+) -> str:
+    return (
+        f"Task type: {task_type}\n"
+        f"Artifact mode: {artifact_mode}\n"
+        f"Architecture mode: {is_architecture}\n"
+        f"{language_instruction}\n\n"
+        f"{template}\n\n"
+        f"{_domain_context(task_type)}\n\n"
+        f"Task:\n{task}"
+    )
+
+
+def _utc_now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:48] or "agent"
+
+
+def _connect_db() -> sqlite3.Connection:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _init_db() -> None:
+    with _connect_db() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agents (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL,
+                task_type TEXT NOT NULL,
+                spec_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agent_runs (
+                id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL,
+                user_input TEXT NOT NULL,
+                output TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(agent_id) REFERENCES agents(id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agent_memory (
+                agent_id TEXT NOT NULL,
+                memory_key TEXT NOT NULL,
+                memory_value TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY(agent_id, memory_key),
+                FOREIGN KEY(agent_id) REFERENCES agents(id)
+            )
+            """
+        )
+
+
+def _load_agent_memory(agent_id: str) -> dict[str, Any]:
+    _init_db()
+    with _connect_db() as conn:
+        rows = conn.execute(
+            "SELECT memory_key, memory_value FROM agent_memory WHERE agent_id = ? ORDER BY memory_key",
+            (agent_id,),
+        ).fetchall()
+    memory: dict[str, Any] = {}
+    for row in rows:
+        try:
+            memory[row["memory_key"]] = json.loads(row["memory_value"])
+        except json.JSONDecodeError:
+            memory[row["memory_key"]] = row["memory_value"]
+    return memory
+
+
+def _load_recent_runs(agent_id: str, limit: int = 5) -> list[dict[str, Any]]:
+    _init_db()
+    with _connect_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, user_input, output, created_at
+            FROM agent_runs
+            WHERE agent_id = ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (agent_id, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _row_to_agent_detail(row: sqlite3.Row) -> AgentDetail:
+    spec = json.loads(row["spec_json"])
+    return AgentDetail(
+        id=row["id"],
+        name=row["name"],
+        description=row["description"],
+        task_type=row["task_type"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        spec=spec,
+        memory=_load_agent_memory(row["id"]),
+        recent_runs=_load_recent_runs(row["id"]),
+    )
+
+
+def _load_agent(agent_id: str) -> AgentDetail:
+    _init_db()
+    with _connect_db() as conn:
+        row = conn.execute("SELECT * FROM agents WHERE id = ?", (agent_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    return _row_to_agent_detail(row)
+
+
+def _extract_json_object(text: str) -> dict[str, Any]:
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start == -1 or end == -1 or end <= start:
+            raise ValueError("Model did not return a JSON object.")
+        return json.loads(text[start : end + 1])
+
+
+def _fallback_agent_spec(task: str, task_type: str, name: Optional[str] = None) -> dict[str, Any]:
+    base_name = name or f"{task_type.replace('-', ' ').title()} Agent"
+    return {
+        "name": base_name,
+        "description": task[:180],
+        "task_type": task_type,
+        "input_schema": {
+            "user_request": {
+                "type": "string",
+                "description": "The user's current request for this agent.",
+                "required": True,
+            }
+        },
+        "output_schema": {
+            "response": {
+                "type": "markdown",
+                "description": "A structured, domain-specific response.",
+            }
+        },
+        "nodes": [
+            {
+                "name": "request_intake",
+                "purpose": "Understand the user's request and required output.",
+                "reads": ["user_request"],
+                "writes": ["normalized_request"],
+                "prompt": "Extract the user's goal, constraints, missing information, and expected output.",
+            },
+            {
+                "name": "domain_planner",
+                "purpose": "Create a domain-specific plan using the stored agent specification.",
+                "reads": ["normalized_request", "memory"],
+                "writes": ["plan"],
+                "prompt": "Build a concrete plan using domain objects, actions, constraints, and prior memory.",
+            },
+            {
+                "name": "response_generator",
+                "purpose": "Generate the final answer.",
+                "reads": ["plan"],
+                "writes": ["response"],
+                "prompt": "Return a practical, structured answer with next actions and safety notes.",
+            },
+        ],
+        "memory_keys": ["user_preferences", "important_facts", "previous_outputs"],
+        "safety_rules": ["Do not invent unsupported facts.", "Ask for missing high-impact information."],
+        "evaluation_metrics": ["specificity", "actionability", "correctness", "safety"],
+        "run_instructions": "Use the nodes in order and update memory after each successful run.",
+    }
+
+
+def _validate_agent_spec(spec: dict[str, Any], task: str, task_type: str, name: Optional[str]) -> dict[str, Any]:
+    if not isinstance(spec, dict):
+        spec = {}
+    fallback = _fallback_agent_spec(task, task_type, name)
+    merged = {**fallback, **spec}
+    merged["name"] = name or str(merged.get("name") or fallback["name"])[:80]
+    merged["description"] = str(merged.get("description") or fallback["description"])[:240]
+    merged["task_type"] = str(merged.get("task_type") or task_type)
+    for key in ("input_schema", "output_schema"):
+        if not isinstance(merged.get(key), dict) or not merged[key]:
+            merged[key] = fallback[key]
+    for key in ("nodes", "memory_keys", "safety_rules", "evaluation_metrics"):
+        if not isinstance(merged.get(key), list) or not merged[key]:
+            merged[key] = fallback[key]
+    return merged
+
+
+def create_agent_spec(task: str, language: str = "auto", name: Optional[str] = None) -> dict[str, Any]:
+    llm = get_llm()
+    normalized_language = _normalize_language(language)
+    inferred_language = _infer_language_from_task(task)
+    effective_language = inferred_language if normalized_language == "auto" and inferred_language != "auto" else normalized_language
+    task_type = _classify_task_type(task, effective_language)
+    language_instruction = (
+        "No preferred programming or output language was selected."
+        if effective_language == "auto"
+        else f"Preferred output language/stack: {effective_language}."
+    )
+    response = llm.invoke([
+        SystemMessage(content=AGENT_SPEC_SYSTEM_PROMPT),
+        HumanMessage(
+            content=(
+                f"Task type: {task_type}\n"
+                f"Requested name: {name or '(choose one)'}\n"
+                f"{language_instruction}\n\n"
+                f"{_domain_context(task_type)}\n\n"
+                f"Problem statement:\n{task}"
+            )
+        ),
+    ])
+    try:
+        spec = _extract_json_object(response.content.strip())
+    except Exception:
+        spec = _fallback_agent_spec(task, task_type, name)
+    return _validate_agent_spec(spec, task, task_type, name)
+
+
+def _save_agent_spec(spec: dict[str, Any]) -> AgentDetail:
+    _init_db()
+    now = _utc_now()
+    agent_id = f"{_slugify(spec['name'])}-{uuid.uuid4().hex[:8]}"
+    with _connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO agents (id, name, description, task_type, spec_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                agent_id,
+                spec["name"],
+                spec["description"],
+                spec["task_type"],
+                json.dumps(spec, ensure_ascii=False),
+                now,
+                now,
+            ),
+        )
+    return _load_agent(agent_id)
+
+
+def _run_saved_agent(agent: AgentDetail, user_input: str) -> str:
+    llm = get_llm()
+    spec = agent.spec
+    memory = agent.memory
+    recent_runs = agent.recent_runs[:3]
+    response = llm.invoke([
+        SystemMessage(
+            content=(
+                f"You are the saved AgentForge agent named {agent.name}.\n"
+                f"Description: {agent.description}\n"
+                "Use the stored JSON spec as your runtime contract. Follow its nodes, memory keys, "
+                "safety rules, and evaluation metrics. Return a useful answer directly to the user."
+            )
+        ),
+        HumanMessage(
+            content=(
+                f"Agent spec JSON:\n{json.dumps(spec, indent=2)}\n\n"
+                f"Stored memory:\n{json.dumps(memory, indent=2)}\n\n"
+                f"Recent runs:\n{json.dumps(recent_runs, indent=2)}\n\n"
+                f"User input:\n{user_input}"
+            )
+        ),
+    ])
+    return response.content.strip()
+
+
+def _store_agent_run(agent_id: str, user_input: str, output: str) -> str:
+    _init_db()
+    run_id = uuid.uuid4().hex
+    now = _utc_now()
+    with _connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO agent_runs (id, agent_id, user_input, output, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (run_id, agent_id, user_input, output, now),
+        )
+        conn.execute(
+            """
+            INSERT INTO agent_memory (agent_id, memory_key, memory_value, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(agent_id, memory_key) DO UPDATE SET
+                memory_value = excluded.memory_value,
+                updated_at = excluded.updated_at
+            """,
+            (
+                agent_id,
+                "last_interaction",
+                json.dumps({"input": user_input, "output": output[:2000], "at": now}, ensure_ascii=False),
+                now,
+            ),
+        )
+    return run_id
+
+
 def _quality_review_answer(task: str, answer: str, language: str, task_type: str) -> str:
     llm = get_llm()
-    domain_guide = DOMAIN_SPECIFICITY_GUIDES.get(task_type, DOMAIN_SPECIFICITY_GUIDES["general"])
     response = llm.invoke([
         SystemMessage(content=QUALITY_REVIEW_SYSTEM_PROMPT),
         HumanMessage(
             content=(
                 f"Task type: {task_type}\n"
                 f"Preferred language/output: {language}\n\n"
-                f"{domain_guide}\n\n"
+                f"{_domain_context(task_type)}\n\n"
                 f"Original task:\n{task}\n\n"
                 f"Draft answer:\n{answer}"
             )
@@ -475,7 +908,6 @@ def run_general_agent(
     }
     template_key = _template_for_mode(artifact_mode, task_type)
     template = TASK_TEMPLATES.get(template_key, TASK_TEMPLATES["agent-blueprint"])
-    domain_guide = DOMAIN_SPECIFICITY_GUIDES.get(task_type, DOMAIN_SPECIFICITY_GUIDES["general"])
     language_instruction = (
         "No preferred programming or output language was selected."
         if effective_language == "auto"
@@ -484,14 +916,13 @@ def run_general_agent(
     response = llm.invoke([
         SystemMessage(content=GENERAL_SYSTEM_PROMPT),
         HumanMessage(
-            content=(
-                f"Task type: {task_type}\n"
-                f"Artifact mode: {artifact_mode}\n"
-                f"Architecture mode: {is_architecture}\n"
-                f"{language_instruction}\n\n"
-                f"{template}\n\n"
-                f"{domain_guide}\n\n"
-                f"Task:\n{task}"
+            content=_build_agent_prompt_context(
+                task=task,
+                task_type=task_type,
+                artifact_mode=artifact_mode,
+                is_architecture=is_architecture,
+                template=template,
+                language_instruction=language_instruction,
             )
         ),
     ])
@@ -623,6 +1054,50 @@ def home():
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "agentforge-studio"}
+
+
+@app.get("/agents", response_model=list[AgentSummary])
+def list_agents():
+    _init_db()
+    with _connect_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, name, description, task_type, created_at, updated_at
+            FROM agents
+            ORDER BY updated_at DESC
+            """
+        ).fetchall()
+    return [AgentSummary(**dict(row)) for row in rows]
+
+
+@app.post("/agents", response_model=AgentCreateResponse)
+def create_agent(req: AgentCreateRequest):
+    spec = create_agent_spec(req.task, language=req.language, name=req.name)
+    agent = _save_agent_spec(spec)
+    artifact = (
+        f"# {agent.name}\n\n"
+        f"{agent.description}\n\n"
+        f"## Saved Agent ID\n{agent.id}\n\n"
+        f"## Nodes\n"
+        + "\n".join(f"- `{node.get('name', 'node')}`: {node.get('purpose', '')}" for node in agent.spec.get("nodes", []))
+        + "\n\n## Memory Keys\n"
+        + "\n".join(f"- `{key}`" for key in agent.spec.get("memory_keys", []))
+    )
+    return AgentCreateResponse(agent=agent, artifact=artifact)
+
+
+@app.get("/agents/{agent_id}", response_model=AgentDetail)
+def get_agent(agent_id: str):
+    return _load_agent(agent_id)
+
+
+@app.post("/agents/{agent_id}/run", response_model=AgentRunResponse)
+def run_saved_agent(agent_id: str, req: AgentRunRequest):
+    agent = _load_agent(agent_id)
+    output = _run_saved_agent(agent, req.input)
+    run_id = _store_agent_run(agent_id, req.input, output)
+    memory = _load_agent_memory(agent_id)
+    return AgentRunResponse(agent_id=agent_id, output=output, memory=memory, run_id=run_id)
 
 
 @app.post("/run", response_model=RunResponse)

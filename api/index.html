@@ -349,6 +349,60 @@
             font-weight: 900;
         }
 
+        .agent-list {
+            display: grid;
+            gap: 10px;
+            max-height: 260px;
+            overflow: auto;
+        }
+
+        .agent-item {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #ffffff;
+            padding: 12px;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .agent-item.active {
+            border-color: var(--brand);
+            box-shadow: 0 0 0 3px var(--brand-soft);
+        }
+
+        .agent-item strong {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--text);
+        }
+
+        .agent-item span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .agent-mini {
+            display: grid;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .agent-mini code {
+            color: var(--text);
+            background: var(--panel-soft);
+            padding: 2px 5px;
+            border-radius: 5px;
+        }
+
+        .compact-textarea {
+            min-height: 104px;
+        }
+
         .metric {
             display: flex;
             align-items: center;
@@ -610,7 +664,28 @@
                             <button class="primary" id="run-button" type="button">Run Agent</button>
                         </div>
 
+                        <button class="secondary" id="create-agent-button" type="button">Create Saved Agent</button>
                         <button class="secondary" id="fix-button" type="button" disabled>Fix Previous Run</button>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Agent Library</h2>
+                        <button class="ghost" id="refresh-agents-button" type="button">Refresh</button>
+                    </div>
+                    <div class="panel-body stack">
+                        <div class="agent-list" id="agent-list">
+                            <div class="hint">No saved agents loaded.</div>
+                        </div>
+                        <div class="agent-mini" id="selected-agent">
+                            <span>Select a saved agent to run it with memory.</span>
+                        </div>
+                        <div>
+                            <label for="agent-run-input">Run selected agent</label>
+                            <textarea id="agent-run-input" class="compact-textarea" placeholder="Ask the selected saved agent something. Example: Analyze this resume for a backend developer role..."></textarea>
+                        </div>
+                        <button class="primary" id="run-saved-agent-button" type="button" disabled>Run Saved Agent</button>
                     </div>
                 </div>
 
@@ -702,12 +777,17 @@
             tests: "",
             plan: "",
             console: "",
+            agents: [],
+            selectedAgent: null,
         };
 
         const modeButtons = document.querySelectorAll("[data-mode]");
         const tabButtons = document.querySelectorAll("[data-tab]");
         const runButton = document.getElementById("run-button");
+        const createAgentButton = document.getElementById("create-agent-button");
         const fixButton = document.getElementById("fix-button");
+        const refreshAgentsButton = document.getElementById("refresh-agents-button");
+        const runSavedAgentButton = document.getElementById("run-saved-agent-button");
         const languageSelect = document.getElementById("language-select");
         const progressLog = document.getElementById("progress-log");
         const output = document.getElementById("output");
@@ -738,8 +818,12 @@
         document.getElementById("pdf-button").addEventListener("click", downloadPdf);
 
         runButton.addEventListener("click", runAgent);
+        createAgentButton.addEventListener("click", createSavedAgent);
         fixButton.addEventListener("click", fixPreviousRun);
+        refreshAgentsButton.addEventListener("click", loadAgents);
+        runSavedAgentButton.addEventListener("click", runSavedAgent);
         checkServerHealth();
+        loadAgents();
 
         async function checkServerHealth() {
             const pill = document.querySelector(".status-pill");
@@ -776,6 +860,169 @@
             clearProgressTimers();
             progressLog.innerHTML = "";
             addProgress(`Run queued in ${mode} mode with ${language} preference.`);
+        }
+
+        async function loadAgents() {
+            const list = document.getElementById("agent-list");
+            try {
+                const response = await fetch("/agents", {cache: "no-store"});
+                if (!response.ok) throw new Error(`Server returned ${response.status}`);
+                state.agents = await response.json();
+                renderAgentList();
+            } catch (error) {
+                list.innerHTML = `<div class="hint">Could not load saved agents: ${escapeHtml(error.message)}</div>`;
+            }
+        }
+
+        function renderAgentList() {
+            const list = document.getElementById("agent-list");
+            if (!state.agents.length) {
+                list.innerHTML = `<div class="hint">No saved agents yet. Create one from the request above.</div>`;
+                return;
+            }
+            list.innerHTML = "";
+            state.agents.forEach((agent) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = `agent-item ${state.selectedAgent && state.selectedAgent.id === agent.id ? "active" : ""}`;
+                button.innerHTML = [
+                    `<strong>${escapeHtml(agent.name)}</strong>`,
+                    `<span>${escapeHtml(agent.description)}</span>`,
+                    `<span>${escapeHtml(agent.task_type)} · ${escapeHtml(agent.updated_at)}</span>`,
+                ].join("");
+                button.addEventListener("click", () => selectAgent(agent.id));
+                list.appendChild(button);
+            });
+        }
+
+        async function selectAgent(agentId) {
+            const response = await fetch(`/agents/${encodeURIComponent(agentId)}`, {cache: "no-store"});
+            if (!response.ok) {
+                addProgress(`Could not load agent ${agentId}.`);
+                return;
+            }
+            state.selectedAgent = await response.json();
+            runSavedAgentButton.disabled = false;
+            renderAgentList();
+            renderSelectedAgent();
+        }
+
+        function renderSelectedAgent() {
+            const panel = document.getElementById("selected-agent");
+            const agent = state.selectedAgent;
+            if (!agent) {
+                panel.innerHTML = `<span>Select a saved agent to run it with memory.</span>`;
+                return;
+            }
+            const nodes = (agent.spec.nodes || []).map((node) => `<code>${escapeHtml(node.name || "node")}</code>`).join(" ");
+            const memoryKeys = Object.keys(agent.memory || {}).length;
+            panel.innerHTML = [
+                `<strong>${escapeHtml(agent.name)}</strong>`,
+                `<span>${escapeHtml(agent.description)}</span>`,
+                `<span>Nodes: ${nodes || "none"}</span>`,
+                `<span>Memory entries: ${memoryKeys} · Recent runs: ${(agent.recent_runs || []).length}</span>`,
+            ].join("");
+        }
+
+        async function createSavedAgent() {
+            const task = document.getElementById("task-input").value.trim();
+            const language = languageSelect.value;
+            if (task.length < 3) {
+                alert("Enter an agent requirement first.");
+                return;
+            }
+
+            createAgentButton.disabled = true;
+            createAgentButton.innerText = "Creating...";
+            setStatus("warn", "Creating agent");
+            addProgress("Creating a saved executable agent spec.");
+            try {
+                const response = await fetch("/agents", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({task, language}),
+                });
+                if (!response.ok) throw new Error(`Server returned ${response.status}`);
+                const result = await response.json();
+                state.selectedAgent = result.agent;
+                state.answer = result.artifact;
+                state.solution = JSON.stringify(result.agent.spec, null, 2);
+                state.tests = "";
+                state.plan = "Saved agent spec created. You can run this agent from the Agent Library.";
+                state.console = `Saved agent ID: ${result.agent.id}`;
+                state.tab = "answer";
+                tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+                setStatus("ok", "Agent saved");
+                addProgress(`Saved agent: ${result.agent.name}`);
+                await loadAgents();
+                await selectAgent(result.agent.id);
+                renderOutput();
+            } catch (error) {
+                setStatus("bad", "Create failed");
+                addProgress(`Create saved agent failed: ${error.message}`);
+            } finally {
+                createAgentButton.disabled = false;
+                createAgentButton.innerText = "Create Saved Agent";
+            }
+        }
+
+        async function runSavedAgent() {
+            const agent = state.selectedAgent;
+            const input = document.getElementById("agent-run-input").value.trim();
+            if (!agent) {
+                alert("Select a saved agent first.");
+                return;
+            }
+            if (!input) {
+                alert("Enter a message for the saved agent.");
+                return;
+            }
+
+            runSavedAgentButton.disabled = true;
+            runSavedAgentButton.innerText = "Running...";
+            setStatus("warn", "Running saved agent");
+            addProgress(`Running saved agent: ${agent.name}`);
+            try {
+                const response = await fetch(`/agents/${encodeURIComponent(agent.id)}/run`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({input}),
+                });
+                if (!response.ok) throw new Error(`Server returned ${response.status}`);
+                const result = await response.json();
+                state.answer = result.output;
+                state.solution = JSON.stringify(state.selectedAgent.spec, null, 2);
+                state.tests = "";
+                state.plan = "Saved agent runtime used the stored spec, prior memory, and current input.";
+                state.console = [
+                    `Agent ID: ${result.agent_id}`,
+                    `Run ID: ${result.run_id}`,
+                    "",
+                    "Memory:",
+                    JSON.stringify(result.memory, null, 2),
+                ].join("\n");
+                state.tab = "answer";
+                tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+                setStatus("ok", "Agent answered");
+                addProgress("Saved agent run completed and memory was updated.");
+                await selectAgent(agent.id);
+                renderOutput();
+            } catch (error) {
+                setStatus("bad", "Run failed");
+                addProgress(`Saved agent run failed: ${error.message}`);
+            } finally {
+                runSavedAgentButton.disabled = !state.selectedAgent;
+                runSavedAgentButton.innerText = "Run Saved Agent";
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value)
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
         }
 
         function resetPipeline() {
