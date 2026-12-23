@@ -37,7 +37,7 @@ def test_hosted_ai_requires_own_key(monkeypatch):
 
 def test_invalid_reference_rejected():
     class Fake:
-        def with_structured_output(self, schema): return self
+        def with_structured_output(self, schema, **kwargs): return self
         def invoke(self, messages):
             return Report(summary='Fake',findings=[Finding(title='Fake',detail='Fake',evidence=[999])],next_steps=['Review'],limitations=[])
     with pytest.raises(ValueError, match='evidence'):
@@ -55,3 +55,28 @@ def test_github_fetch(monkeypatch):
             return httpx.Response(200, request=httpx.Request('GET',url),json={'title':'Login error','state':'open','body':'Reproduce on startup','html_url':'https://github.com/example/project/issues/9'})
     monkeypatch.setattr('devops.app.httpx.Client', FakeClient)
     assert 'Login error' in client.post('/api/github/issue',json={'repository':'example/project','issue':9}).json()['source']
+    response = client.post('/api/analyze',json={'mode':'issue','github_issue':{'repository':'example/project','issue':9}})
+    assert response.status_code == 200
+    assert 'Login error' in response.json()['evidence'][0]['text']
+
+
+def test_invalid_evidence_combinations_and_no_key_echo():
+    ref = {'repository':'example/project','issue':9}
+    for payload in [{'mode':'logs','github_issue':ref}, {'mode':'issue','source':'manual text','github_issue':ref}]:
+        response = client.post('/api/analyze',json={**payload,'api_key':'secret-example'})
+        assert response.status_code == 422
+        assert 'secret-example' not in response.text
+
+
+def test_github_rate_limit(monkeypatch):
+    import httpx
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def get(self,url,headers):
+            return httpx.Response(403,request=httpx.Request('GET',url),headers={'x-ratelimit-remaining':'0'})
+    monkeypatch.setattr('devops.app.httpx.Client', FakeClient)
+    response = client.post('/api/analyze',json={'mode':'issue','github_issue':{'repository':'example/project','issue':9}})
+    assert response.status_code == 429
+    assert 'GitHub rate limit' in response.json()['detail']
