@@ -1,4 +1,51 @@
-# LangGraph Multi-Agent Autonomous Coding Assistant
+# Developer Operations Assistant
+
+A read-only engineering workbench for GitHub issue triage, log analysis,
+regression test planning and release-note drafting. The active app is
+`devops.app`, an evidence-based LangGraph workflow with numbered source lines,
+structured reports and validation of evidence references. No generated code
+is executed, and no repository changes happen automatically.
+
+## Run the current app
+
+```sh
+pip install -r requirements-devops.txt
+uvicorn devops.app:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. Use local mode without a key, or copy `.env.example`
+to `.env` and configure `GROQ_API_KEY` and optionally `DEVOPS_MODEL` before checking **Use AI provider**.
+GitHub issue import uses read-only REST requests; a token is optional for
+public repositories. To access private repositories, use narrowly scoped
+read-only credentials and run only on a trusted local machine. This app is
+not a multi-user deployment and does not include authentication.
+
+### Four workflows
+
+- Issue triage: import an issue by owner/repository and number, identify missing reproduction details, propose labels and follow-ups.
+- Log analysis: extract error signals and propose diagnostic checks without claiming unverified root causes.
+- Test plan: turn a change description into candidate regression scenarios, boundaries and failure cases.
+- Release notes: organize a supplied change list into a reviewable draft. No publishing.
+
+The graph collects and redacts common credential patterns, invokes either the
+local deterministic preview or configured LLM, validates the report schema and
+rejects unknown evidence IDs. Redaction is best-effort; remove confidential
+inputs before sending to a model. Local mode does not pretend to be AI. Every
+report is a draft for human review, and can be downloaded as plain text.
+
+```sh
+python -m pytest tests/test_devops.py
+```
+
+For a local container, use `docker build -f Dockerfile.devops -t devops-assistant .`
+and `docker run --env-file .env -p 127.0.0.1:8000:8000 devops-assistant`.
+The legacy Dockerfile is for the old coding sandbox only.
+
+## Legacy coding assistant (reference only)
+
+The original coding-agent implementation is preserved in the files below but
+is not part of the current application. Its broad agent-creation UI is no
+longer the recommended entry point.
 
 A **Plan → Code → Test → Debug** agentic loop built with LangGraph.  
 Generates Python code from natural language, tests it in a Docker sandbox, and self-corrects until all tests pass.
