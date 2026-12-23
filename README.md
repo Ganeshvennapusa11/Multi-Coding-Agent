@@ -1,5 +1,7 @@
 # Developer Operations Assistant
 
+[Live demo](https://developer-operations-assistant.onrender.com/) (free Render instance; AI mode uses your own Groq key).
+
 A read-only engineering workbench for GitHub issue triage, log analysis,
 regression test planning and release-note drafting. The active app is
 `devops.app`, an evidence-based LangGraph workflow with numbered source lines,
