@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from dotenv import load_dotenv
 
 from devops.workflows import Mode, build_workflow
@@ -18,6 +18,7 @@ class AnalysisRequest(BaseModel):
     mode: Mode
     source: str = Field(min_length=1, max_length=50000)
     use_ai: bool = False
+    api_key: SecretStr | None = Field(default=None, max_length=256)
 
 
 class IssueRequest(BaseModel):
@@ -43,10 +44,15 @@ def analyze(request: AnalysisRequest):
         llm = None
         if request.use_ai:
             from langchain_groq import ChatGroq
-            llm = ChatGroq(model=os.getenv('DEVOPS_MODEL', 'openai/gpt-oss-20b'), temperature=0,
+            key = request.api_key.get_secret_value().strip() if request.api_key else None
+            if os.getenv('RENDER') and not key:
+                raise HTTPException(401, 'Enter your own Groq API key to use AI mode on the public demo.')
+            llm = ChatGroq(api_key=key or os.getenv('GROQ_API_KEY'), model=os.getenv('DEVOPS_MODEL', 'openai/gpt-oss-20b'), temperature=0,
                            timeout=40, max_retries=1)
         state = build_workflow(llm).invoke({'mode': request.mode, 'source': request.source})
         return {'report': state['report'].model_dump(), 'evidence': state['evidence'], 'engine': state['engine']}
+    except HTTPException:
+        raise
     except ValueError:
         raise HTTPException(502, 'Analysis could not be validated. Review your input or use local mode.')
     except Exception:
@@ -59,7 +65,7 @@ def issue(request: IssueRequest):
     if owner in ('.','..') or repo in ('.','..'):
         raise HTTPException(422, 'Invalid repository')
     headers = {'Accept':'application/vnd.github+json', 'User-Agent':'developer-operations-assistant'}
-    if os.getenv('GITHUB_TOKEN'):
+    if os.getenv('GITHUB_TOKEN') and not os.getenv('RENDER'):
         headers['Authorization'] = 'Bearer '+os.environ['GITHUB_TOKEN']
     try:
         with httpx.Client(timeout=12, follow_redirects=False) as client:

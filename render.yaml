@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: developer-operations-assistant
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-devops.txt
+    startCommand: uvicorn devops.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.2
+      - key: DEVOPS_MODEL
+        value: openai/gpt-oss-20b

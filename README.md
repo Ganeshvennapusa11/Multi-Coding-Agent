@@ -20,6 +20,15 @@ public repositories. To access private repositories, use narrowly scoped
 read-only credentials and run only on a trusted local machine. This app is
 not a multi-user deployment and does not include authentication.
 
+## Hosted demo
+
+Deploy `render.yaml` as a free Render Web Service (or use its build/start
+commands). Do not set a shared Groq or GitHub secret on the public service.
+Local preview works without credentials; hosted AI mode uses a visitor's
+own Groq key for that request only. The application does not persist the key.
+Only public GitHub issues are available on Render. The free instance can sleep
+after inactivity. This is a demonstration, not a production multi-user service.
+
 ### Four workflows
 
 - Issue triage: import an issue by owner/repository and number, identify missing reproduction details, propose labels and follow-ups.

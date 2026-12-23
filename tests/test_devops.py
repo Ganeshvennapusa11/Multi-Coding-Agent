@@ -29,6 +29,12 @@ def test_whitespace_and_invalid_repo():
     assert client.post('/api/github/issue',json={'repository':'../repo','issue':1}).status_code == 422
 
 
+def test_hosted_ai_requires_own_key(monkeypatch):
+    monkeypatch.setenv('RENDER','true')
+    assert client.post('/api/analyze',json={'mode':'logs','source':'timeout','use_ai':True}).status_code == 401
+    assert client.post('/api/analyze',json={'mode':'logs','source':'timeout'}).status_code == 200
+
+
 def test_invalid_reference_rejected():
     class Fake:
         def with_structured_output(self, schema): return self
