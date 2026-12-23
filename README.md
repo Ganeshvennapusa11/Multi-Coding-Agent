@@ -30,6 +30,10 @@ Local preview works without credentials; hosted AI mode uses a visitor's
 own Groq key for that request only. The application does not persist the key.
 Only public GitHub issues are available on Render. The free instance can sleep
 after inactivity. This is a demonstration, not a production multi-user service.
+Public issue responses are cached for five minutes to avoid repeating GitHub
+requests between Fetch and Analyze. If GitHub's anonymous quota is exhausted,
+paste a short issue summary instead. Long inputs are bounded before model
+generation, and the report identifies when evidence has been omitted.
 
 ### Four workflows
 
